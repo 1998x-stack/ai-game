@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
 import path from 'path';
+import fs from 'fs';
+import os from 'os';
 import { chromium } from 'playwright';
 
 const enabled = process.env.RUN_REAL_PLAYWRIGHT === '1';
@@ -204,6 +206,22 @@ describe.skipIf(!enabled)('real visual workspace browser UX', () => {
       expect(Buffer.from(await zipDownload.body()).readUInt32LE(0)).toBe(0x04034b50);
       await page.getByRole('link', { name: 'Download game HTML' }).waitFor();
       await page.getByRole('link', { name: 'Download game ZIP' }).waitFor();
+      // Open the exact downloaded HTML as file:// with all HTTP(S) traffic blocked.
+      // This validates both nested data-module imports and offline startup.
+      const offlinePath = path.join(os.tmpdir(), 'ai-game-offline-' + crypto.randomUUID() + '.html');
+      fs.writeFileSync(offlinePath, html);
+      const offlinePage = await browser.newPage();
+      try {
+        await offlinePage.route(/^https?:\\/\\//, route => route.abort('internetdisconnected'));
+        await offlinePage.goto('file://' + offlinePath, { waitUntil: 'domcontentloaded' });
+        await offlinePage.waitForFunction(() =>
+          document.getElementById('status')?.textContent === 'Reach the purple goal',
+          undefined, { timeout: 30_000 });
+        expect(await offlinePage.locator('#unavailable').isHidden()).toBe(true);
+      } finally {
+        await offlinePage.close();
+        fs.rmSync(offlinePath, { force: true });
+      }
     } finally { await browser.close(); }
   }, 100_000);
 
