@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Maximize2, Minimize2, RefreshCw, Gamepad2, Loader2, Globe, Upload, Key } from 'lucide-react';
+import { Maximize2, Minimize2, RefreshCw, Gamepad2, Loader2, Globe, Upload, Key, Download, Package } from 'lucide-react';
 import type { GameError } from '@/components/ErrorConsole';
 
 interface Props {
+  sessionId: string;
+  buildSerial: number;
   gameUrl: string | null;
   onError: (err: GameError) => void;
   isBuilding: boolean;
@@ -15,10 +17,25 @@ interface Props {
   onOpenSettings?: () => void;
 }
 
-export default function GamePreview({ gameUrl, onError, isBuilding, githubRepoUrl, onPushToGitHub, isPushing, hasGithubToken, onOpenSettings }: Props) {
+export default function GamePreview({ sessionId, buildSerial, gameUrl, onError, isBuilding, githubRepoUrl, onPushToGitHub, isPushing, hasGithubToken, onOpenSettings }: Props) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [latestBuild, setLatestBuild] = useState<{
+    buildId: string; engine: string; offline: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!sessionId || !gameUrl) { setLatestBuild(null); return; }
+    let cancelled = false;
+    fetch('/api/builds/' + sessionId, { cache: 'no-store' })
+      .then(async res => {
+        if (!res.ok) throw new Error('Build information unavailable');
+        return res.json() as Promise<{ latest?: { buildId: string; engine: string; offline: boolean } }>;
+      })
+      .then(data => { if (!cancelled) setLatestBuild(data.latest ?? null); })
+      .catch(() => { if (!cancelled) setLatestBuild(null); });
+    return () => { cancelled = true; };
+  }, [sessionId, gameUrl, buildSerial]);
   const containerRef = useRef<HTMLDivElement>(null);
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,6 +104,24 @@ export default function GamePreview({ gameUrl, onError, isBuilding, githubRepoUr
           <span className="text-xs text-panel-muted font-medium">Game Preview</span>
         </div>
         <div className="flex items-center gap-1">
+          {latestBuild && (
+            <>
+              <a href={'/api/builds/' + sessionId + '/' + latestBuild.buildId + '/download?format=html'}
+                download={'ai-game-' + latestBuild.buildId + '.html'}
+                className="flex items-center gap-1 px-2 py-1.5 text-xs text-sky-300 border border-sky-500/30 bg-sky-500/10 rounded hover:bg-sky-500/20"
+                title={latestBuild.offline ? 'Download standalone offline game HTML' : 'Download built HTML; external resources may require network'}
+                aria-label="Download game HTML">
+                <Download className="w-3 h-3" />HTML
+              </a>
+              <a href={'/api/builds/' + sessionId + '/' + latestBuild.buildId + '/download?format=zip'}
+                download={'ai-game-' + latestBuild.buildId + '.zip'}
+                className="flex items-center gap-1 px-2 py-1.5 text-xs text-sky-300 border border-sky-500/30 bg-sky-500/10 rounded hover:bg-sky-500/20"
+                title="Download game ZIP with manifest and runtime assets"
+                aria-label="Download game ZIP">
+                <Package className="w-3 h-3" />ZIP
+              </a>
+            </>
+          )}
           {githubRepoUrl ? (
             <a
               href={githubRepoUrl}
