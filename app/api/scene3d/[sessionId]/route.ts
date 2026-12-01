@@ -3,7 +3,8 @@ import path from 'path';
 import { CONFIG } from '@/lib/config';
 import { getWorkspace, restoreWorkspace } from '@/lib/workspace/manager';
 import { hasSessionCapability } from '@/lib/session/capability';
-import { compileScene3D } from '@/lib/scene3d/player';
+import { compileScene3DOffline } from '@/lib/scene3d/offline';
+import { storeBuildArtifact } from '@/lib/build/artifacts';
 import { Scene3DConflictError, loadScene3D, saveScene3D, writeScene3DPreview } from '@/lib/scene3d/store';
 
 async function workspaceRoot(sessionId: string): Promise<string | null> {
@@ -81,13 +82,15 @@ export async function POST(request: Request, { params }: { params: { sessionId: 
   if (denied) return denied;
   try {
     const { scene, revision } = await readPayload(request);
-    const html = compileScene3D(scene);
+    const html = compileScene3DOffline(scene);
     const root = await workspaceRoot(params.sessionId);
     if (!root) return Response.json({ error: 'Workspace not found' }, { status: 404 });
     const saved = saveScene3D(root, scene, revision as string);
     writeScene3DPreview(root, html);
+    const artifact = storeBuildArtifact(root, html, 'threejs');
     return Response.json({
       ...saved,
+      buildId: artifact.buildId,
       previewUrl: '/api/preview/' + params.sessionId + '?scene3d=' + saved.revision.slice(0, 12),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
