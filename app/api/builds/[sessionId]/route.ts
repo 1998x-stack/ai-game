@@ -1,20 +1,7 @@
-import fs from 'fs';
-import path from 'path';
 import { CONFIG } from '@/lib/config';
-import { getWorkspace } from '@/lib/workspace/manager';
 import { hasSessionCapability } from '@/lib/session/capability';
 import { readLatestBuild } from '@/lib/build/artifacts';
-
-export function findBuildWorkspace(sessionId: string): string | null {
-  const active = getWorkspace(sessionId);
-  if (active) return active.workspacePath;
-  const root = path.join(process.cwd(), 'user_space', sessionId);
-  try {
-    if (!fs.lstatSync(root).isDirectory() ||
-        !fs.lstatSync(path.join(root, 'agent.md')).isFile()) return null;
-    return root;
-  } catch { return null; }
-}
+import { findBuildWorkspace } from '@/lib/build/workspace';
 
 export async function GET(_request: Request, { params }: { params: { sessionId: string } }) {
   if (!CONFIG.validation.uuidPattern.test(params.sessionId)) {
