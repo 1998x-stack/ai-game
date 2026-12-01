@@ -18,7 +18,7 @@ const clamp = (value: number, min: number, max: number) =>
 
 export default function Scene3DEditor({
   sessionId, onBuild,
-}: { sessionId: string; onBuild: (url: string) => void }) {
+}: { sessionId: string; onBuild: (url: string, buildId: string) => void }) {
   const [scene, setScene] = useState<Scene3D | null>(null);
   const [saved, setSaved] = useState<Scene3D | null>(null);
   const [revision, setRevision] = useState('');
@@ -133,7 +133,7 @@ export default function Scene3DEditor({
     setScene({ ...scene, objects: scene.objects.filter(obj => obj.id !== selected.id) });
     setSelectedId(null);
   };
-  const saveOrBuild = async (build: boolean) => {
+  const saveOrBuild = async (build: boolean, exportHtml = false) => {
     if (!scene || !revision || busy || conflict) return;
     setBusy(true);
     setMessage('');
@@ -144,7 +144,7 @@ export default function Scene3DEditor({
         body: JSON.stringify({ scene, revision }),
       });
       const result = await response.json() as {
-        scene?: Scene3D; revision?: string; previewUrl?: string;
+        scene?: Scene3D; revision?: string; previewUrl?: string; buildId?: string;
         warning?: string; error?: string;
       };
       if (response.status === 409) {
@@ -157,26 +157,24 @@ export default function Scene3DEditor({
       }
       setSaved(result.scene);
       setRevision(result.revision);
-      setMessage(result.warning || (build ? '3D game built successfully.' : '3D level saved.'));
-      if (build && result.previewUrl) onBuild(result.previewUrl);
+      setMessage(result.warning || (exportHtml ? 'Downloaded offline 3D game HTML.' :
+        build ? '3D game built successfully.' : '3D level saved.'));
+      if (build) {
+        if (!result.buildId || !result.previewUrl) throw new Error('Build did not produce a downloadable artifact');
+        if (exportHtml) {
+          const link = document.createElement('a');
+          link.href = '/api/builds/' + sessionId + '/' + result.buildId + '/download?format=html';
+          link.download = 'ai-game-' + result.buildId + '.html';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        } else {
+          onBuild(result.previewUrl, result.buildId);
+        }
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Build failed');
     } finally { setBusy(false); }
-  };
-  const download = () => {
-    if (!scene) return;
-    try {
-      const blob = new Blob([compileScene3D(scene)], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'threejs-game.html';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage('Downloaded playable HTML (requires access to the pinned Three.js CDN).');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Export failed');
-    }
   };
   const setVector = (name: 'position' | 'rotation' | 'scale', index: number, value: number) => {
     if (!selected || !Number.isFinite(value)) return;
@@ -201,7 +199,7 @@ export default function Scene3DEditor({
         <button type="button" className={action} onClick={() => void load()} disabled={busy} aria-label="Reload 3D level">
           <RefreshCw size={13} className="inline mr-1"/>Reload
         </button>
-        <button type="button" className={action} onClick={() => download()} disabled={!scene} aria-label="Export 3D HTML">
+        <button type="button" className={action} onClick={() => void saveOrBuild(true, true)} disabled={!scene || busy || conflict} aria-label="Export 3D HTML">
           <Download size={13} className="inline mr-1"/>HTML
         </button>
         <button type="button" className={action} onClick={() => void saveOrBuild(false)}
