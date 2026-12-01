@@ -6,6 +6,7 @@ import ErrorConsole, { type GameError } from '@/components/ErrorConsole';
 import ChatPanel, { type ChatMessage, type TodoUpdate } from '@/components/ChatPanel';
 import GamePreview from '@/components/GamePreview';
 import DesignCanvas from '@/components/DesignCanvas';
+import Scene3DEditor from '@/components/Scene3DEditor';
 import { Loader2 } from 'lucide-react';
 import { CONFIG } from '@/lib/config';
 
@@ -43,7 +44,7 @@ export default function HomeContent() {
   const [showSettings, setShowSettings] = useState(false);
   const [leftWidth, setLeftWidth] = useState(40);
   const [mobileView, setMobileView] = useState<'chat' | 'game'>('chat');
-  const [studioView, setStudioView] = useState<'preview' | 'design'>('preview');
+  const [studioView, setStudioView] = useState<'preview' | 'design' | 'scene3d'>('preview');
   const [restoringSession, setRestoringSession] = useState(false);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [todoUpdate, setTodoUpdate] = useState<TodoUpdate | null>(null);
@@ -490,6 +491,11 @@ export default function HomeContent() {
             className={`px-4 py-2 text-xs font-medium ${studioView === 'design' ? 'border-b-2 border-panel-accent text-panel-accent' : 'text-panel-muted'}`}>
             Design Canvas
           </button>
+          <button type="button" role="tab" aria-selected={studioView === 'scene3d'}
+            onClick={() => setStudioView('scene3d')}
+            className={`px-4 py-2 text-xs font-medium ${studioView === 'scene3d' ? 'border-b-2 border-panel-accent text-panel-accent' : 'text-panel-muted'}`}>
+            Three.js 3D
+          </button>
         </div>
         <div className={`flex-1 min-h-0 ${studioView === 'preview' ? '' : 'hidden'}`}>
           <GamePreview
@@ -505,6 +511,10 @@ export default function HomeContent() {
         </div>
         <div className={`flex-1 min-h-0 ${studioView === 'design' ? '' : 'hidden'}`}>
           {sessionId && <DesignCanvas sessionId={sessionId} />}
+        </div>
+        <div className={`flex-1 min-h-0 ${studioView === 'scene3d' ? '' : 'hidden'}`}>
+          {sessionId && <Scene3DEditor key={sessionId} sessionId={sessionId}
+            onBuild={(url) => { setGameUrl(url); setStudioView('preview'); }} />}
         </div>
 
         <ErrorConsole errors={errors} onClear={handleClearErrors} />
