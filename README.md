@@ -68,9 +68,27 @@ Game plans are extracted from `todo.md` and rendered as interactive progress car
 | 🎮 **Instant Preview** | Sandboxed iframe runs your game immediately. Keyboard, mouse, touch support. Fullscreen. |
 | 🔄 **Iterative Refinement** | Multi-turn conversations refine every aspect — speed, scoring, visuals, mechanics. |
 | 🧠 **Knowledge Flywheel** | 4 game templates, 20+ gotcha rules, complete Canvas UI guide. Utils and gotchas are agent-extensible. |
-| 📦 **Self-Contained Builds** | All scripts + assets → single HTML file. Zero external dependencies. Pure Canvas + JavaScript. |
+| 📦 **Self-Contained Builds** | Package local scripts and known assets into one HTML file; third-party URLs in generated code may still require a network. |
 | 🔌 **BYO-Key Architecture** | Bring your own DeepSeek API key. No persistent server-side key storage. |
 | 🌐 **Session Persistence** | JSONL file-based persistence survives server restarts. `?session={id}` restores full conversation + game state. |
+
+---
+
+## 📥 Download Your Game
+
+After a successful **Build**, open **Game Preview** and choose **HTML** or **ZIP**.
+The same versioned game can be downloaded more than once without rebuilding:
+
+- **HTML:** a single browser-playable game file.
+- **ZIP:** the HTML game, a version manifest, and usage instructions.
+- **Three.js 3D:** exported HTML embeds Three.js r180 (no runtime CDN); open
+  the downloaded file locally in a current WebGL-capable browser.
+- **2D Agent games:** scripts and registered assets are embedded, but custom
+  runtime network requests are not automatically bundled.
+
+Download requests are scoped to the current authorized session. Each successful
+build receives an immutable ID; failed builds do not replace the latest artifact.
+See [Game download architecture and API](docs/downloadable-game-builds.md).
 
 ---
 

@@ -62,8 +62,11 @@ describe('3D scene API', () => {
     expect(built.status).toBe(200);
     const payload = await built.json();
     expect(payload.previewUrl).toContain('/api/preview/' + sessionId);
-    expect(fs.readFileSync(path.join(root, 'output/index.html'), 'utf8'))
-      .toContain('three@0.180.0/build/three.module.js');
+    expect(payload.buildId).toMatch(/^[a-f0-9-]{36}$/);
+    const builtHtml = fs.readFileSync(path.join(root, 'output/index.html'), 'utf8');
+    expect(builtHtml).toContain('data:text/javascript;base64,');
+    expect(builtHtml).not.toContain('https://cdn.jsdelivr.net');
+    expect(fs.existsSync(path.join(root, 'output/builds', payload.buildId, 'game.zip'))).toBe(true);
   });
   it('blocks an executable property from reaching the generated HTML', async () => {
     const root = workspace();

@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
 import path from 'path';
+import fs from 'fs';
+import os from 'os';
 import { chromium } from 'playwright';
 
 const enabled = process.env.RUN_REAL_PLAYWRIGHT === '1';
@@ -183,12 +185,44 @@ describe.skipIf(!enabled)('real visual workspace browser UX', () => {
         studio.getByRole('button', { name: 'Build 3D game' }).click(),
       ]);
       expect(built.status()).toBe(200);
-      await expect(page.getByRole('tab', { name: 'Game Preview' }).getAttribute('aria-selected'))
-        .resolves.toBe('true');
+      await page.locator('[role="tab"][aria-selected="true"]')
+        .filter({ hasText: 'Game Preview' }).waitFor({ timeout: 20_000 });
       const preview = await page.request.get(origin + '/api/preview/' + created.sessionId);
       expect(preview.status()).toBe(200);
-      expect(await preview.text()).toContain('three@0.180.0/build/three.module.js');
-      expect(preview.headers()['content-security-policy']).toContain('https://cdn.jsdelivr.net');
+      const html = await preview.text();
+      expect(html).toContain('data:text/javascript;base64,');
+      expect(html).not.toContain('https://cdn.jsdelivr.net');
+      expect(preview.headers()['content-security-policy']).toContain('data:');
+      const latest = await (await page.request.get(origin + '/api/builds/' + created.sessionId)).json();
+      expect(latest.latest.engine).toBe('threejs');
+      expect(latest.latest.offline).toBe(true);
+      const downloadBase = origin + '/api/builds/' + created.sessionId + '/' + latest.latest.buildId;
+      const htmlDownload = await page.request.get(downloadBase + '/download?format=html');
+      expect(htmlDownload.status()).toBe(200);
+      expect(await htmlDownload.text()).toBe(html);
+      expect(htmlDownload.headers()['content-disposition']).toContain('attachment');
+      const zipDownload = await page.request.get(downloadBase + '/download?format=zip');
+      expect(zipDownload.status()).toBe(200);
+      expect(Buffer.from(await zipDownload.body()).readUInt32LE(0)).toBe(0x04034b50);
+      await page.getByRole('link', { name: 'Download game HTML' }).waitFor();
+      await page.getByRole('link', { name: 'Download game ZIP' }).waitFor();
+      // Open the exact downloaded HTML as file:// with all HTTP(S) traffic blocked.
+      // This validates both nested data-module imports and offline startup.
+      const offlinePath = path.join(os.tmpdir(), 'ai-game-offline-' + crypto.randomUUID() + '.html');
+      fs.writeFileSync(offlinePath, html);
+      const offlinePage = await browser.newPage();
+      try {
+        await offlinePage.route('**/*', route => /^https?:/.test(route.request().url()) ?
+          route.abort('internetdisconnected') : route.continue());
+        await offlinePage.goto('file://' + offlinePath, { waitUntil: 'domcontentloaded' });
+        await offlinePage.waitForFunction(() =>
+          document.getElementById('status')?.textContent === 'Reach the purple goal',
+          undefined, { timeout: 30_000 });
+        expect(await offlinePage.locator('#unavailable').isHidden()).toBe(true);
+      } finally {
+        await offlinePage.close();
+        fs.rmSync(offlinePath, { force: true });
+      }
     } finally { await browser.close(); }
   }, 100_000);
 

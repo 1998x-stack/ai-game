@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { parse } from 'acorn';
 import { CONFIG } from '@/lib/config';
+import { storeBuildArtifact } from './artifacts';
 
 export interface BuildResult {
   html: string;
@@ -200,6 +201,7 @@ export function buildGame(workspacePath: string): BuildResult {
     fs.mkdirSync(stagingDir, { recursive: true });
     fs.writeFileSync(stagingPath, html, 'utf-8');
     fs.renameSync(stagingPath, outputPath);
+    storeBuildArtifact(workspacePath, html, '2d', buildId);
     fs.writeFileSync(path.join(outputDir, 'build-manifest.json'), JSON.stringify({ buildId, createdAt: new Date().toISOString() }), 'utf-8');
   } catch (e) {
     errors.push(`Failed to write output file: ${(e as Error).message}`);
