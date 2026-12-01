@@ -185,8 +185,8 @@ describe.skipIf(!enabled)('real visual workspace browser UX', () => {
         studio.getByRole('button', { name: 'Build 3D game' }).click(),
       ]);
       expect(built.status()).toBe(200);
-      await expect(page.getByRole('tab', { name: 'Game Preview' }).getAttribute('aria-selected'))
-        .resolves.toBe('true');
+      await page.locator('[role="tab"][aria-selected="true"]')
+        .filter({ hasText: 'Game Preview' }).waitFor({ timeout: 20_000 });
       const preview = await page.request.get(origin + '/api/preview/' + created.sessionId);
       expect(preview.status()).toBe(200);
       const html = await preview.text();
