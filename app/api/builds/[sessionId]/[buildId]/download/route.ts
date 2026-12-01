@@ -1,7 +1,7 @@
 import { CONFIG } from '@/lib/config';
 import { hasSessionCapability } from '@/lib/session/capability';
 import { readBuildDownload } from '@/lib/build/artifacts';
-import { findBuildWorkspace } from '@/app/api/builds/[sessionId]/route';
+import { findBuildWorkspace } from '@/lib/build/workspace';
 
 export async function GET(
   request: Request,
