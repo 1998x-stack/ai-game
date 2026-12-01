@@ -80,10 +80,11 @@ export default function Scene3DEditor({
       } else if (msg.type === 'scene3d:moved' && typeof msg.id === 'string' &&
           typeof msg.x === 'number' && Number.isFinite(msg.x) &&
           typeof msg.z === 'number' && Number.isFinite(msg.z)) {
+        const x = clamp(msg.x, -50, 50);
+        const z = clamp(msg.z, -50, 50);
         setScene(current => current ? {
           ...current, objects: current.objects.map(obj => obj.id === msg.id ?
-            { ...obj, position: [clamp(msg.x!, -50, 50), obj.position[1],
-              clamp(msg.z!, -50, 50)] as Vector3D } : obj),
+            { ...obj, position: [x, obj.position[1], z] as Vector3D } : obj),
         } : null);
       }
     };
