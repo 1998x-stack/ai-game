@@ -38,6 +38,7 @@ export default function HomeContent() {
   const [sessionId, setSessionId] = useState<string>('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [gameUrl, setGameUrl] = useState<string | null>(null);
+  const [buildSerial, setBuildSerial] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errors, setErrors] = useState<GameError[]>([]);
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
@@ -260,6 +261,7 @@ export default function HomeContent() {
                 case 'build_result':
                   if (event.success && event.previewUrl) {
                     setGameUrl(event.previewUrl);
+                    setBuildSerial(value => value + 1);
                   }
                   // fall through to update buildResult
                   agentMsg.buildResult = event.success;
@@ -335,6 +337,7 @@ export default function HomeContent() {
     setSessionId(newSessionId);
     setMessages([]);
     setGameUrl(null);
+    setBuildSerial(0);
     setStudioView('preview');
     setErrors([]);
     setTodoUpdate(null);
@@ -499,6 +502,8 @@ export default function HomeContent() {
         </div>
         <div className={`flex-1 min-h-0 ${studioView === 'preview' ? '' : 'hidden'}`}>
           <GamePreview
+            sessionId={sessionId}
+            buildSerial={buildSerial}
             gameUrl={gameUrl}
             onError={handleGameError}
             isBuilding={isGenerating}
@@ -514,7 +519,7 @@ export default function HomeContent() {
         </div>
         <div className={`flex-1 min-h-0 ${studioView === 'scene3d' ? '' : 'hidden'}`}>
           {sessionId && <Scene3DEditor key={sessionId} sessionId={sessionId}
-            onBuild={(url) => { setGameUrl(url); setStudioView('preview'); }} />}
+            onBuild={(url) => { setGameUrl(url); setBuildSerial(value => value + 1); setStudioView('preview'); }} />}
         </div>
 
         <ErrorConsole errors={errors} onClear={handleClearErrors} />
