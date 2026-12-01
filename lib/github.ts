@@ -1,8 +1,8 @@
 // ═════════════════════════════════════════════════════════════
 // GitHub operations via gh CLI (primary) + REST API (fallback)
 // ═════════════════════════════════════════════════════════════
-import { execFileSync, execSync } from 'child_process';
-import { existsSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { existsSync, lstatSync, readFileSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import * as path from 'path';
 import { validateRepoName } from '@/lib/security/validation';
@@ -14,29 +14,10 @@ interface GitHubPushResult {
   error?: string;
 }
 
-function ghExec(args: string[], token: string, cwd?: string): string {
-  return execFileSync('gh', args, {
-    cwd: cwd ?? process.cwd(),
-    encoding: 'utf-8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    timeout: 30_000,
-    env: { ...process.env, GH_TOKEN: token, GITHUB_TOKEN: token },
-  }).trim();
-}
-
-function hasGhCli(): boolean {
-  try {
-    execSync('gh --version', { stdio: 'pipe', timeout: 5000 });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function withGitToken<T>(workspacePath: string, token: string, action: (env: NodeJS.ProcessEnv) => T): T {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ai-game-askpass-'));
   const askpass = path.join(dir, 'askpass.cjs');
-  writeFileSync(askpass, '#!/usr/bin/env node\nprocess.stdout.write(process.env.AI_GAME_GIT_TOKEN || "");\n', { mode: 0o700 });
+  writeFileSync(askpass, '#!/usr/bin/env node\nprocess.stdout.write(/username/i.test(process.argv[2] || "") ? "x-access-token" : (process.env.AI_GAME_GIT_TOKEN || ""));\n', { mode: 0o700 });
   chmodSync(askpass, 0o700);
   try {
     return action({
@@ -146,6 +127,11 @@ async function getPagesUrlApi(
   }
 }
 
+/**
+ * Publish only the built game, not the whole session workspace. The old
+ * implementation pushed source/scaffold files and left output/index.html
+ * ignored by Git, so Pages often had no root index.html to serve.
+ */
 export async function githubPush(
   workspacePath: string,
   token: string,
@@ -153,52 +139,25 @@ export async function githubPush(
   isPrivate: boolean = false,
 ): Promise<GitHubPushResult> {
   const outputPath = path.join(workspacePath, 'output', 'index.html');
-  if (!existsSync(outputPath)) {
-    return { success: false, error: 'No built game found. Run build_game first.' };
+  if (!existsSync(outputPath) || !lstatSync(outputPath).isFile()) {
+    return { success: false, error: 'No built game found. Build a game first.' };
   }
-
   const name = validateRepoName(repoName || `ai-game-${Date.now()}`);
-
+  const publishDir = mkdtempSync(path.join(os.tmpdir(), 'ai-game-publish-'));
   try {
-    if (hasGhCli()) {
-      return await pushWithGhCli(workspacePath, token, name, isPrivate);
-    }
-    return await pushWithApi(workspacePath, token, name, isPrivate);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { success: false, error: message };
+    // This temporary repository deliberately contains only one public file.
+    writeFileSync(path.join(publishDir, 'index.html'), readFileSync(outputPath));
+    gitExec(['init', '-b', 'main'], publishDir);
+    gitExec(['config', 'user.name', 'AI Game Studio'], publishDir);
+    gitExec(['config', 'user.email', 'agent@ai-game.local'], publishDir);
+    gitExec(['add', 'index.html'], publishDir);
+    gitExec(['commit', '-m', 'Publish playable game'], publishDir);
+    return await pushWithApi(publishDir, token, name, isPrivate);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Game publishing failed' };
+  } finally {
+    rmSync(publishDir, { recursive: true, force: true });
   }
-}
-
-async function pushWithGhCli(
-  workspacePath: string,
-  token: string,
-  repoName: string,
-  isPrivate: boolean,
-): Promise<GitHubPushResult> {
-  const visibility = isPrivate ? '--private' : '--public';
-
-  ghExec(['repo', 'create', repoName, visibility, '--description', 'Game built with AI Game Studio'], token);
-
-  const remote = `https://github.com/${repoName}.git`;
-  try { gitExec(['remote', 'remove', 'origin'], workspacePath); } catch { /* no existing remote */ }
-  gitExec(['remote', 'add', 'origin', remote], workspacePath);
-  gitExec(['push', '-u', 'origin', 'main', '--force'], workspacePath, token);
-
-  let pagesUrl: string | undefined;
-  try {
-    pagesUrl = ghExec(['api', `/repos/${repoName}/pages`, '--method', 'POST', '-f', 'source[branch]=main', '-f', 'source[path]=/'], token);
-    const parsed = JSON.parse(pagesUrl);
-    pagesUrl = parsed.html_url as string;
-  } catch {
-    pagesUrl = `https://${repoName.split('/')[0]}.github.io/${repoName.split('/')[1]}`;
-  }
-
-  return {
-    success: true,
-    repoUrl: `https://github.com/${repoName}`,
-    pagesUrl,
-  };
 }
 
 async function pushWithApi(
@@ -212,7 +171,7 @@ async function pushWithApi(
   const remote = `https://github.com/${full_name}.git`;
   try { gitExec(['remote', 'remove', 'origin'], workspacePath); } catch { /* no existing remote */ }
   gitExec(['remote', 'add', 'origin', remote], workspacePath);
-  gitExec(['push', '-u', 'origin', 'main', '--force'], workspacePath, token);
+  gitExec(['push', '-u', 'origin', 'main'], workspacePath, token);
 
   const [owner, repo] = full_name.split('/');
   let pagesUrl: string | undefined;
