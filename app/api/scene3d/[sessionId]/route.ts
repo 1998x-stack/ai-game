@@ -1,10 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { execFileSync } from 'child_process';
 import { CONFIG } from '@/lib/config';
 import { getWorkspace, restoreWorkspace } from '@/lib/workspace/manager';
 import { hasSessionCapability } from '@/lib/session/capability';
-import { gitCommit } from '@/lib/git';
 import { compileScene3D } from '@/lib/scene3d/player';
 import { Scene3DConflictError, loadScene3D, saveScene3D, writeScene3DPreview } from '@/lib/scene3d/store';
 
@@ -77,11 +75,7 @@ export async function PUT(request: Request, { params }: { params: { sessionId: s
     return Response.json(saveScene3D(root, scene, revision as string));
   } catch (error) { return errorResponse(error); }
 }
-/**
- * Explicit build action: save with CAS, write standalone HTML, then stage it
- * into the per-workspace git history (output/ is ignored by default).
- * Publishing is still a separate user action.
- */
+/** Build a static preview without modifying Agent scripts or Git history. */
 export async function POST(request: Request, { params }: { params: { sessionId: string } }) {
   const denied = guard(request, params.sessionId, true);
   if (denied) return denied;
@@ -92,20 +86,9 @@ export async function POST(request: Request, { params }: { params: { sessionId: 
     if (!root) return Response.json({ error: 'Workspace not found' }, { status: 404 });
     const saved = saveScene3D(root, scene, revision as string);
     writeScene3DPreview(root, html);
-    let publishReady = true;
-    try {
-      execFileSync('git', ['add', '-f', '--', 'output/index.html'], {
-        cwd: root, timeout: 10_000, stdio: 'ignore',
-      });
-      gitCommit(root, 'Build Three.js level');
-    } catch {
-      publishReady = false;
-    }
     return Response.json({
       ...saved,
       previewUrl: '/api/preview/' + params.sessionId + '?scene3d=' + saved.revision.slice(0, 12),
-      publishReady,
-      warning: publishReady ? null : 'Preview built, but local Git commit failed. Export HTML instead.',
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
 }
