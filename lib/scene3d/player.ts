@@ -133,7 +133,7 @@ function startThreeScene(level: Scene3D, editable: boolean, THREE: any) {
   canvas.addEventListener('pointermove', event => {
     if (!action || !editMode) return;
     if (action === 'drag' && draggedId && floorRay(event)) {
-      const mesh = actors.children.find(obj => obj.userData.objectId === draggedId);
+      const mesh = actors.children.find((obj: any) => obj.userData.objectId === draggedId);
       if (mesh) {
         mesh.position.x = Math.max(-50, Math.min(50, Math.round(intersection.x * 2) / 2));
         mesh.position.z = Math.max(-50, Math.min(50, Math.round(intersection.z * 2) / 2));
@@ -147,7 +147,7 @@ function startThreeScene(level: Scene3D, editable: boolean, THREE: any) {
   });
   const pointerEnd = () => {
     if (action === 'drag' && draggedId) {
-      const mesh = actors.children.find(obj => obj.userData.objectId === draggedId);
+      const mesh = actors.children.find((obj: any) => obj.userData.objectId === draggedId);
       if (mesh) window.parent.postMessage({
         type: 'scene3d:moved', id: draggedId, x: mesh.position.x, z: mesh.position.z,
       }, '*');
