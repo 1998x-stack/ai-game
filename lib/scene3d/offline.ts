@@ -14,12 +14,12 @@ export function compileScene3DOffline(scene: unknown): string {
   const core = fs.readFileSync(path.join(vendorDir, 'three-r180.core.min.js'));
   const moduleSource = fs.readFileSync(path.join(vendorDir, 'three-r180.module.min.js'), 'utf8');
   const relativeImport = 'from"./three.core.min.js"';
-  if (moduleSource.split(relativeImport).length !== 2 ||
+  if (moduleSource.split(relativeImport).length !== 3 ||
       !moduleSource.includes('SPDX-License-Identifier: MIT') ||
       !core.toString('utf8', 0, 160).includes('SPDX-License-Identifier: MIT')) {
     throw new Error('Pinned Three.js vendor runtime is missing or unexpected');
   }
-  const inlinedModule = moduleSource.replace(
+  const inlinedModule = moduleSource.replaceAll(
     relativeImport, 'from"data:text/javascript;base64,' + core.toString('base64') + '"',
   );
   if (/from\s*['"]\.\/|import\s*['"]\.\/|https?:\/\//.test(inlinedModule.slice(0, 10000))) {
