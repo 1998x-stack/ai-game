@@ -224,7 +224,7 @@ function startThreeScene(level: Scene3D, editable: boolean, THREE: any) {
 }
 
 /** Exported HTML uses the same module and gameplay as the design iframe. */
-export function compileScene3D(raw: unknown, editable = false): string {
+export function compileScene3D(raw: unknown, editable = false, runtimeUrl = THREE_URL): string {
   const scene = parseScene3D(raw);
   const serialized = JSON.stringify(scene)
     .replace(/</g, '\\u003c')
@@ -250,7 +250,7 @@ export function compileScene3D(raw: unknown, editable = false): string {
     '<div id="hud"><div id="status">LOADING 3D SCENE</div><div id="hint">Loading Three.js…</div></div>',
     '<div id="unavailable">Unable to load Three.js. Check your network connection and WebGL support.</div>',
     '<script type="module">',
-    'import * as THREE from "' + THREE_URL + '";',
+    'import * as THREE from "' + runtimeUrl + '";',
     '(' + startThreeScene.toString() + ')(' + serialized + ', ' + (editable ? 'true' : 'false') + ', THREE);',
     '</script></body></html>',
   ].join('\n');
