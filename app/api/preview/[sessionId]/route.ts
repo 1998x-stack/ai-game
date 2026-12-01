@@ -56,7 +56,7 @@ export async function GET(
         'Cache-Control': 'no-cache',
         'X-Frame-Options': 'SAMEORIGIN',
         'Content-Security-Policy':
-          "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:",
+          "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; img-src 'self' data: blob:; media-src 'self' data: blob:",
       },
     });
   } catch (error) {

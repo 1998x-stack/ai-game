@@ -151,4 +151,45 @@ describe.skipIf(!enabled)('real visual workspace browser UX', () => {
     }
   }, 100_000);
 
+
+  it('edits a Three.js level and builds an HTML game into the existing preview', async () => {
+    await startServer();
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+      page.setDefaultTimeout(20_000);
+      await page.addInitScript(() => localStorage.setItem('ai-game-settings', JSON.stringify({
+        provider: 'DeepSeek', apiKey: '', baseUrl: 'https://api.deepseek.com',
+        model: 'deepseek-chat', githubToken: '',
+      })));
+      const created = await (await page.request.post(origin + '/api/session')).json() as { sessionId: string };
+      await page.goto(origin + '/?session=' + created.sessionId, {
+        waitUntil: 'domcontentloaded', timeout: 50_000,
+      });
+      await page.getByRole('tab', { name: 'Three.js 3D' }).click();
+      const studio = page.getByRole('region', { name: 'Three.js 3D scene studio' });
+      await studio.waitFor();
+      await studio.getByRole('button', { name: 'Add 3D object' }).click();
+      await studio.locator('[data-scene-object]').last().click();
+      await studio.getByRole('spinbutton', { name: 'position X' }).fill('4');
+      await studio.getByRole('button', { name: 'Save 3D level' }).click();
+      await studio.getByText('3D level saved.').waitFor();
+      const stored = await (await page.request.get(origin + '/api/scene3d/' + created.sessionId)).json();
+      expect(stored.scene.objects).toHaveLength(7);
+      expect(stored.scene.objects[6].position[0]).toBe(4);
+      const [built] = await Promise.all([
+        page.waitForResponse(r => r.url().includes('/api/scene3d/') &&
+          r.request().method() === 'POST'),
+        studio.getByRole('button', { name: 'Build 3D game' }).click(),
+      ]);
+      expect(built.status()).toBe(200);
+      await expect(page.getByRole('tab', { name: 'Game Preview' }).getAttribute('aria-selected'))
+        .resolves.toBe('true');
+      const preview = await page.request.get(origin + '/api/preview/' + created.sessionId);
+      expect(preview.status()).toBe(200);
+      expect(await preview.text()).toContain('three@0.180.0/build/three.module.js');
+      expect(preview.headers()['content-security-policy']).toContain('https://cdn.jsdelivr.net');
+    } finally { await browser.close(); }
+  }, 100_000);
+
 });
