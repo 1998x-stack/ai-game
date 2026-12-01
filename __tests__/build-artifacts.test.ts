@@ -79,6 +79,8 @@ describe('downloadable game builds', () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-game-outside-'));
     roots.push(outside);
     const zipPath = path.join(dir, 'output/builds', manifest.buildId, 'game.zip');
+    fs.writeFileSync(zipPath, 'tampered archive');
+    expect(() => readBuildDownload(dir, manifest.buildId, 'zip')).toThrow('integrity');
     fs.rmSync(zipPath);
     fs.symlinkSync(path.join(outside, 'secrets'), zipPath);
     expect(() => readBuildDownload(dir, manifest.buildId, 'zip')).toThrow();
