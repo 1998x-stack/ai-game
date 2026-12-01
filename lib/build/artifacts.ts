@@ -67,7 +67,7 @@ export function storeBuildArtifact(
     offline: engine === 'threejs',
   };
   const builds = workspaceFile(root, 'output/builds');
-  if (!fs.existsSync(builds)) fs.mkdirSync(builds, { mode: 0o700 });
+  fs.mkdirSync(builds, { recursive: true, mode: 0o700 });
   if (!fs.lstatSync(builds).isDirectory()) throw new Error('Invalid builds directory');
   const finalDir = buildDir(root, buildId);
   const stageDir = workspaceFile(root, 'output/builds/.staging-' + buildId);
@@ -93,6 +93,7 @@ export function storeBuildArtifact(
     fs.writeFileSync(path.join(stageDir, 'index.html'), htmlBuffer, { flag: 'wx', mode: 0o600 });
     fs.writeFileSync(path.join(stageDir, 'manifest.json'), manifestText, { flag: 'wx', mode: 0o600 });
     fs.writeFileSync(path.join(stageDir, 'game.zip'), zip, { flag: 'wx', mode: 0o600 });
+    fs.writeFileSync(path.join(stageDir, 'game.zip.sha256'), digest(zip) + '\n', { flag: 'wx', mode: 0o600 });
     fs.renameSync(stageDir, finalDir);
   } finally {
     if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
@@ -136,6 +137,14 @@ export function readBuildDownload(
   if (format === 'html' &&
       (content.length !== manifest.htmlBytes || digest(content) !== manifest.htmlSha256)) {
     throw new Error('Built HTML failed integrity check');
+  }
+  if (format === 'zip') {
+    const checksum = fs.readFileSync(
+      regularFile(root, 'output/builds/' + buildId + '/game.zip.sha256'), 'utf8',
+    ).trim();
+    if (!/^[a-f0-9]{64}$/.test(checksum) || digest(content) !== checksum) {
+      throw new Error('Built ZIP failed integrity check');
+    }
   }
   return {
     content,
