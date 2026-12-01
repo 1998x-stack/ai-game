@@ -219,8 +219,7 @@ export default function Scene3DEditor({
         <div className="relative flex-1 min-w-0 min-h-[220px]">
           <iframe ref={iframe} srcDoc={iframeHtml} sandbox="allow-scripts"
             referrerPolicy="no-referrer" title="Three.js editor viewport"
-            className="absolute inset-0 w-full h-full border-0"
-            onLoad={() => setReady(false)}/>
+            className="absolute inset-0 w-full h-full border-0"/>
           {!scene && <div className="absolute inset-0 bg-[#0b1222]/80 flex items-center justify-center text-xs">
             {busy ? 'Loading 3D level...' : 'Level not loaded'}</div>}
         </div>
