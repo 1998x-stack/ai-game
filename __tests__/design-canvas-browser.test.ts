@@ -212,7 +212,8 @@ describe.skipIf(!enabled)('real visual workspace browser UX', () => {
       fs.writeFileSync(offlinePath, html);
       const offlinePage = await browser.newPage();
       try {
-        await offlinePage.route(/^https?:\\/\\//, route => route.abort('internetdisconnected'));
+        await offlinePage.route('**/*', route => /^https?:/.test(route.request().url()) ?
+          route.abort('internetdisconnected') : route.continue());
         await offlinePage.goto('file://' + offlinePath, { waitUntil: 'domcontentloaded' });
         await offlinePage.waitForFunction(() =>
           document.getElementById('status')?.textContent === 'Reach the purple goal',
