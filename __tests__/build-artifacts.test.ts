@@ -106,7 +106,8 @@ describe('downloadable game builds', () => {
     expect(moduleSource).toContain('WebGLRenderer');
     const inner = /from"data:text\/javascript;base64,([^"]+)"/.exec(moduleSource);
     expect(inner).not.toBeNull();
-    expect(Buffer.from(inner![1], 'base64').toString('utf8')).toContain('The MIT License');
+    expect(Buffer.from(inner![1], 'base64').toString('utf8'))
+      .toContain('SPDX-License-Identifier: MIT');
     const dir = root();
     const artifact = storeBuildArtifact(dir, html, 'threejs');
     expect(artifact.offline).toBe(true);
