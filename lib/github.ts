@@ -1,11 +1,11 @@
 // ═════════════════════════════════════════════════════════════
-// GitHub operations via gh CLI (primary) + REST API (fallback)
+// Publish compiled games through an isolated temporary repository
 // ═════════════════════════════════════════════════════════════
 import { execFileSync } from 'child_process';
 import { existsSync, lstatSync, readFileSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import * as path from 'path';
-import { validateRepoName } from '@/lib/security/validation';
+import { validateRepoName, validateWorkspacePath } from '@/lib/security/validation';
 
 interface GitHubPushResult {
   success: boolean;
@@ -138,9 +138,14 @@ export async function githubPush(
   repoName?: string,
   isPrivate: boolean = false,
 ): Promise<GitHubPushResult> {
-  const outputPath = path.join(workspacePath, 'output', 'index.html');
-  if (!existsSync(outputPath) || !lstatSync(outputPath).isFile()) {
-    return { success: false, error: 'No built game found. Build a game first.' };
+  let outputPath: string;
+  try {
+    outputPath = validateWorkspacePath('output/index.html', workspacePath, true);
+    if (!existsSync(outputPath) || !lstatSync(outputPath).isFile()) {
+      return { success: false, error: 'No built game found. Build a game first.' };
+    }
+  } catch {
+    return { success: false, error: 'Invalid game output path or symbolic link' };
   }
   const name = validateRepoName(repoName || `ai-game-${Date.now()}`);
   const publishDir = mkdtempSync(path.join(os.tmpdir(), 'ai-game-publish-'));
@@ -179,7 +184,14 @@ async function pushWithApi(
     pagesUrl = await enablePagesApi(token, owner, repo);
   } catch {
     const existing = await getPagesUrlApi(token, owner, repo);
-    pagesUrl = existing || `https://${owner}.github.io/${repo}`;
+    if (!existing) {
+      return {
+        success: false,
+        repoUrl: `https://github.com/${full_name}`,
+        error: 'Game was pushed, but GitHub Pages could not be enabled or verified. Check the repository Pages settings.',
+      };
+    }
+    pagesUrl = existing;
   }
 
   return {
